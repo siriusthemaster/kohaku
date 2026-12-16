@@ -20,8 +20,8 @@ export type Scanner = {
 };
 
 export type AnnouncementFields = {
-  /** Only checked when present: anything other than 3 is not processed under this scheme. */
-  schemeId?: number;
+  /** Only checked when present: anything other than 3 or 3n is skipped. `decodeAnnouncementLog` gives a bigint. */
+  schemeId?: number | bigint;
   stealthAddress: string | Uint8Array;
   /** `epk || ct`, 1121 bytes. */
   ephemeralPubKey: Uint8Array;
@@ -115,8 +115,9 @@ export function sharedSecretOf(scanner: Scanner, ephemeralPubKey: Uint8Array): U
  */
 export function scanAnnouncement(scanner: Scanner, announcement: AnnouncementFields): Match | null {
   const announced = addressBytes(announcement.stealthAddress);
+  const { schemeId } = announcement;
 
-  if ((announcement.schemeId !== undefined && announcement.schemeId !== 3) || announced === null) {
+  if ((schemeId !== undefined && schemeId !== 3 && schemeId !== 3n) || announced === null) {
     return null;
   }
 

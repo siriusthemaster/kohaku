@@ -2,8 +2,8 @@ import { keccak_256 } from '@noble/hashes/sha3.js';
 
 import { address, addressBytes20, bytes, decodeBytesAt, encodeCall, uint256 } from './abi.ts';
 import { bigIntToBytes, bytesToBigInt, concatBytes, fromHex, toHex, utf8ToBytes, type Hex } from './bytes.ts';
-import { checksumAddress } from './curve.ts';
-import { SCHEME_ID } from './constants.ts';
+import { checksumAddress, parseCompressedPoint } from './curve.ts';
+import { EPHEMERAL_PUBKEY_LENGTH, POINT_LENGTH, SCHEME_ID } from './constants.ts';
 import { StealthError } from './errors.ts';
 import { decodeMetaAddress, type MetaAddress } from './meta.ts';
 
@@ -22,11 +22,32 @@ export type AnnouncementCall = {
   metadata: Uint8Array;
 };
 
-/** Calldata for `announce(uint256 schemeId, address stealthAddress, bytes ephemeralPubKey, bytes metadata)`. */
+/**
+ * Calldata for `announce(uint256 schemeId, address stealthAddress, bytes ephemeralPubKey, bytes metadata)`.
+ *
+ * Refuses what no scanner could find: an empty `metadata` (the view tag is `metadata[0]`), and under
+ * schemeId 3 an `ephemeralPubKey` that is not `epk || ct`, 1121 bytes with a compressed point first.
+ */
 export function encodeAnnounce(call: AnnouncementCall): Hex {
+  const schemeId = call.schemeId ?? SCHEME_ID;
+
+  if (call.metadata.length === 0) {
+    throw new StealthError('invalid-length', 'metadata is empty: metadata[0] is the view tag, and scanners skip an announcement without it');
+  }
+
+  if (schemeId === SCHEME_ID) {
+    if (call.ephemeralPubKey.length !== EPHEMERAL_PUBKEY_LENGTH) {
+      throw new StealthError('invalid-length', `ephemeralPubKey must be ${EPHEMERAL_PUBKEY_LENGTH} bytes (epk || ct), got ${call.ephemeralPubKey.length}`);
+    }
+
+    if (parseCompressedPoint(call.ephemeralPubKey.slice(0, POINT_LENGTH)) === null) {
+      throw new StealthError('invalid-point', 'the first 33 bytes of ephemeralPubKey are not a compressed secp256k1 point');
+    }
+  }
+
   return toHex(
     encodeCall('announce(uint256,address,bytes,bytes)', [
-      uint256(BigInt(call.schemeId ?? SCHEME_ID)),
+      uint256(BigInt(schemeId)),
       address(call.stealthAddress),
       bytes(call.ephemeralPubKey),
       bytes(call.metadata),
