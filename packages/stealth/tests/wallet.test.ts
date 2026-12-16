@@ -155,6 +155,47 @@ describe('scan and withdraw', () => {
     expect(() => stealthPrivateKeyFor(m!, {})).toThrow();
   });
 
+  it('repeats of an address give the same announcements and metadataConflict as a pairwise comparison', () => {
+    const scan1 = { viewingPrivateKey: view1, spendingPublicKey: pubHex(spend1) };
+    const payments = [prepareStealthPayment(meta1, 1n), prepareStealthPayment(meta1, 2n)];
+    let state = 20261216;
+    const pick = (n: number): number => {
+      state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+
+      return (state >>> 16) % n;
+    };
+    const callers = [1, 2, 3].map((n) => `0x${w(n.toString(16))}`);
+    const logs = Array.from({ length: 500 }, () => {
+      const p = payments[pick(2)]!;
+      const log = logFor({ ...p, metadata: `${p.metadata.slice(0, -2)}${pick(40).toString(16).padStart(2, '0')}` as Hex });
+
+      return { ...log, topics: [...log.topics.slice(0, 3), callers[pick(3)]!] };
+    });
+
+    // The plain version: compare every new pair with all the pairs kept so far.
+    const expected = new Map<string, { metadata: string; caller: string }[]>();
+
+    for (const m of logs.flatMap((log) => matchAnnouncements([log], { scheme1: scan1 }))) {
+      const list = expected.get(m.stealthAddress) ?? [];
+
+      if (!list.some((a) => a.metadata === m.metadata && a.caller === m.caller)) list.push({ metadata: m.metadata, caller: m.caller });
+
+      expected.set(m.stealthAddress, list);
+    }
+
+    const found = matchAnnouncements(logs, { scheme1: scan1 });
+
+    expect(found.map((m) => m.stealthAddress)).toEqual([...expected.keys()]);
+
+    for (const m of found) {
+      const list = expected.get(m.stealthAddress)!;
+
+      expect(m.announcements.map(({ metadata, caller }) => ({ metadata, caller }))).toEqual(list);
+      expect(m.metadata).toBe(list[0]!.metadata);
+      expect(m.metadataConflict).toBe(list.some((a) => a.metadata !== list[0]!.metadata));
+    }
+  });
+
   it('scanForPayments queries the Announcer per scheme in block chunks', async () => {
     const p1 = prepareStealthPayment(meta1, 1n);
     const p3 = prepareStealthPayment(pqUri, 1n);

@@ -45,13 +45,14 @@ export function createScanner(trackingKey: Uint8Array, spendingPublicKey: Uint8A
   assertScalar(trackingKey.slice(0, SCALAR_LENGTH), 'viewing_ec');
   requireCompressedPoint(spendingPublicKey, 'spending public key');
 
-  const viewingKey = trackingKey.slice(0, SCALAR_LENGTH);
+  // Not .slice(): on a Node Buffer that is a view of the caller's memory, not a copy.
+  const viewingKey = Uint8Array.from(trackingKey.subarray(0, SCALAR_LENGTH));
   const { ek, dk } = kemKeygen(trackingKey.slice(SCALAR_LENGTH));
 
   return {
     viewingKey,
     viewingPublicKey: publicKeyOf(viewingKey),
-    spendingPublicKey: spendingPublicKey.slice(),
+    spendingPublicKey: Uint8Array.from(spendingPublicKey),
     encapsulationKey: ek,
     decapsulationKey: dk,
   };

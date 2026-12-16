@@ -31,9 +31,11 @@ export function decodeMetaAddress(bytes: Uint8Array): MetaAddress {
     throw new StealthError('invalid-meta-address', `a schemeId 3 meta-address is ${META_ADDRESS_LENGTH} bytes`);
   }
 
-  const spendingPublicKey = bytes.slice(0, POINT_LENGTH);
-  const viewingPublicKey = bytes.slice(POINT_LENGTH, 2 * POINT_LENGTH);
-  const encapsulationKey = bytes.slice(2 * POINT_LENGTH);
+  // Not bytes.slice(): on a Node Buffer that is a view of the caller's memory, not a copy.
+  const copy = Uint8Array.from(bytes);
+  const spendingPublicKey = copy.slice(0, POINT_LENGTH);
+  const viewingPublicKey = copy.slice(POINT_LENGTH, 2 * POINT_LENGTH);
+  const encapsulationKey = copy.slice(2 * POINT_LENGTH);
 
   requireCompressedPoint(spendingPublicKey, 'spending public key');
   requireCompressedPoint(viewingPublicKey, 'viewing public key');

@@ -25,7 +25,8 @@ export type KeyGenOutput = {
 export function generateKeys(seed: Uint8Array): KeyGenOutput {
   assertLength(seed, KEYGEN_SEED_LENGTH, 'keygen seed');
 
-  const spendingSeed = seed.slice(0, SCALAR_LENGTH);
+  // Returned as masterKey, so a copy. Buffer.slice() would be a view of the caller's seed.
+  const spendingSeed = Uint8Array.from(seed.subarray(0, SCALAR_LENGTH));
   const viewingSeed = seed.slice(SCALAR_LENGTH, 2 * SCALAR_LENGTH);
   const kemSeed = seed.slice(2 * SCALAR_LENGTH);
 
